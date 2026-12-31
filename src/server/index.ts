@@ -32,7 +32,12 @@ const derive = (p: string, salt: string) =>
     ),
   );
 const { db, client } = await connect().catch((e) => {
-  console.error("Atlas unavailable", e.name, e.code);
+  const reasons = Array.from(e.reason?.servers?.values() ?? [], (s: any) => [
+    s.error?.name,
+    s.error?.cause?.code,
+    s.error?.code,
+  ]);
+  console.error("Atlas unavailable", e.name, e.code, reasons);
   process.exit(1);
 });
 

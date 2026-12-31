@@ -16,7 +16,7 @@ import {
   type Block,
   type Prayer,
 } from "../shared/templates";
-import { save, accountEmail } from "./sync";
+import { save, accountEmail, preview } from "./sync";
 export function SettingsPanel({
   data,
   date,
@@ -51,7 +51,7 @@ export function SettingsPanel({
           Save
         </button>
       </div>
-      <ReminderSettings />
+      {!preview && <ReminderSettings />}
       <section className="card">
         <h2>Prayer times</h2>
         <p>
@@ -307,54 +307,58 @@ export function SettingsPanel({
           + Add block
         </button>
       </details>
-      <section className="card">
-        <h2>Personal data</h2>
-        <p>Signed in as {accountEmail()}</p>
-        <button
-          onClick={() => {
-            const a = document.createElement("a");
-            a.download = "direction-" + date + ".json";
-            a.href = URL.createObjectURL(
-              new Blob([archive(data)], { type: "application/json" }),
-            );
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-          }}
-        >
-          Export JSON ↓
-        </button>
-        <label>
-          Restore JSON
-          <input
-            type="file"
-            accept=".json"
-            onChange={async (e) => {
-              try {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                const next = restore(await file.text());
-                makeDay(next.settings, date);
-                if (confirm("Replace all personal records with this export?")) {
-                  save(next);
-                  set(next.settings);
-                  say("Imported");
-                }
-              } catch {
-                say("Invalid backup. Nothing changed.");
-              }
+      {!preview && (
+        <section className="card">
+          <h2>Personal data</h2>
+          <p>Signed in as {accountEmail()}</p>
+          <button
+            onClick={() => {
+              const a = document.createElement("a");
+              a.download = "direction-" + date + ".json";
+              a.href = URL.createObjectURL(
+                new Blob([archive(data)], { type: "application/json" }),
+              );
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 10000);
             }}
-          />
-        </label>
-        <button
-          onClick={() =>
-            logout().catch(() =>
-              say("Connect and wait for changes to sync before signing out."),
-            )
-          }
-        >
-          Sign out
-        </button>
-      </section>
+          >
+            Export JSON ↓
+          </button>
+          <label>
+            Restore JSON
+            <input
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                try {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const next = restore(await file.text());
+                  makeDay(next.settings, date);
+                  if (
+                    confirm("Replace all personal records with this export?")
+                  ) {
+                    save(next);
+                    set(next.settings);
+                    say("Imported");
+                  }
+                } catch {
+                  say("Invalid backup. Nothing changed.");
+                }
+              }}
+            />
+          </label>
+          <button
+            onClick={() =>
+              logout().catch(() =>
+                say("Connect and wait for changes to sync before signing out."),
+              )
+            }
+          >
+            Sign out
+          </button>
+        </section>
+      )}
     </>
   );
 }

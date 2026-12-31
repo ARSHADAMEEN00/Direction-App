@@ -66,3 +66,7 @@ In Settings → Reminders, enable notifications separately on each device, then 
 While the page is open, Direction checks the local timetable every five seconds and shows unfinished activities in Today. The server checks subscriptions every 15 seconds while running. Each incomplete block gets a start reminder, with a single follow-up for non-worship activities still open at the scheduled end. A short grace window avoids sending a backlog after sleep. Offline ticks cannot suppress server alerts until synced. No push service guarantees exact delivery. Render Free sleeps after inactivity and can miss notifications. Use an independent alarm for time-critical events.
 
 Push keys are generated once per origin and stored server-side in MongoDB. No push secrets belong in Git. On Render the service uses RENDER_EXTERNAL_URL by default. For a custom domain set APP_ORIGIN to the exact HTTPS origin. Configure MONGODB_URI as a secret. MONGODB_DB defaults to direction_trial.
+
+## GitHub Pages and Render
+
+Run `npm run pages` and publish only dist/pages to the gh-pages branch. This public frontend runs a temporary interactive example with no credentials or saved personal records. The Open app button takes people to Render, where authentication, data and notifications share one HTTPS origin. Render uses the main branch Dockerfile. With a public Git repository connection, use Manual Deploy after pushing new code.

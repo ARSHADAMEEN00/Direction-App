@@ -9,11 +9,12 @@ import {
   type Entry,
   type Day,
 } from "../shared/model";
-import { start, post, save, logout } from "./sync";
+import { start, post, save, logout, preview } from "./sync";
 import { Due, LiveAlert } from "./reminders";
 import { SettingsPanel } from "./settings";
 import "./style.css";
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if (!preview && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js");
 import { App as Cupertino, Segmented, SegmentedButton } from "konsta/react";
 import {
   CalendarDays,
@@ -94,7 +95,7 @@ function Login() {
     <main className="login">
       <section className="welcome">
         <header>
-          <img src="/icon.svg" width="40" alt="" />
+          <img src={import.meta.env.BASE_URL + "icon.svg"} width="40" alt="" />
           Direction
         </header>
         <h1>
@@ -301,7 +302,7 @@ function App() {
     write(false);
     changeView(0);
   }
-  const syncStatus = (
+  const syncStatus = preview ? null : (
     <span className="sync" role="status">
       {status === "Saved" ? <CloudCheck size={17} /> : <CloudOff size={17} />}
       {status}
@@ -309,6 +310,16 @@ function App() {
   );
   return (
     <main className={tab === 0 ? "home" : "subpage"}>
+      {preview && (
+        <aside className="preview">
+          <span>
+            Try Direction
+            <br />
+            <small>Changes reset on reload</small>
+          </span>
+          <a href="https://direction-app.onrender.com/">Open app ↗</a>
+        </aside>
+      )}
       <LiveAlert
         data={data}
         now={now}
@@ -320,7 +331,7 @@ function App() {
       />
       {tab !== 0 && (
         <header>
-          <img width="29" src="/icon.svg" alt="" />
+          <img width="29" src={import.meta.env.BASE_URL + "icon.svg"} alt="" />
           Direction{syncStatus}
         </header>
       )}
@@ -328,7 +339,11 @@ function App() {
         <>
           <div className="hero">
             <header>
-              <img width="29" src="/icon.svg" alt="" />
+              <img
+                width="29"
+                src={import.meta.env.BASE_URL + "icon.svg"}
+                alt=""
+              />
               Direction{syncStatus}
             </header>
             <div className="row spread">

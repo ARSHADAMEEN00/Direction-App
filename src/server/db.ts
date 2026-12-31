@@ -9,8 +9,9 @@ export async function connect() {
       )?.[0]);
   if (!uri) throw Error("Missing MONGODB_URI");
   const client = new MongoClient(uri, {
-    serverSelectionTimeoutMS: 9000,
-    connectTimeoutMS: 6000,
+    serverSelectionTimeoutMS: 30000,
+    family: 4,
+    connectTimeoutMS: 12000,
   });
   const db = client.db(process.env.MONGODB_DB || "direction_trial");
   try {
