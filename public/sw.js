@@ -1,4 +1,4 @@
-const key = "direction-v3";
+const key = "direction-v4";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
@@ -31,6 +31,7 @@ self.addEventListener("activate", (e) =>
       self.clients.claim(),
       caches.delete("direction-v1"),
       caches.delete("direction-v2"),
+      caches.delete("direction-v3"),
     ]),
   ),
 );
@@ -43,4 +44,30 @@ self.addEventListener("fetch", (e) => {
   )
     return;
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+});
+self.addEventListener("push", (event) => {
+  const alert = event.data?.json() ?? {};
+  event.waitUntil(
+    self.registration.showNotification(alert.title || "Direction", {
+      body: alert.body || "Check your schedule",
+      icon: "/apple.png",
+      tag: alert.tag,
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const tabs = await self.clients.matchAll({ type: "window" });
+      const existing = tabs.find((t) =>
+        t.url.startsWith(self.registration.scope),
+      );
+      if (existing) {
+        existing.postMessage({ action: "open-today" });
+        return existing.focus();
+      }
+      return self.clients.openWindow(self.registration.scope);
+    })(),
+  );
 });

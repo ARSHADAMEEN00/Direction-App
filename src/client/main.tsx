@@ -10,6 +10,7 @@ import {
   type Day,
 } from "../shared/model";
 import { start, post, save, logout } from "./sync";
+import { Due, LiveAlert } from "./reminders";
 import { SettingsPanel } from "./settings";
 import "./style.css";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
@@ -212,8 +213,24 @@ function App() {
     [intent, write] = useState(false);
   useEffect(() => {
     start((d) => show(d ?? null), label);
-    const t = setInterval(() => tick(new Date()), 10000);
-    return () => clearInterval(t);
+    const refresh = () => tick(new Date());
+    const t = setInterval(refresh, 5000);
+    const visit = (event: MessageEvent) => {
+      if (event.data?.action === "open-today") {
+        go(0);
+        pick("");
+        changeView(0);
+        refresh();
+        window.scrollTo(0, 0);
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", visit);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", refresh);
+      navigator.serviceWorker?.removeEventListener("message", visit);
+    };
   }, []);
   const today = data ? local(data.settings.zone, now) : null;
   useEffect(() => {
@@ -292,6 +309,15 @@ function App() {
   );
   return (
     <main className={tab === 0 ? "home" : "subpage"}>
+      <LiveAlert
+        data={data}
+        now={now}
+        open={(d, i) => {
+          route(0);
+          select(d);
+          jump(i);
+        }}
+      />
       {tab !== 0 && (
         <header>
           <img width="29" src="/icon.svg" alt="" />
@@ -344,6 +370,7 @@ function App() {
               open={jump}
             />
           )}
+          {isToday && <Due day={day} minute={today.minute} show={jump} />}
           {energy === current && current !== -1 && (
             <div className="row chips card">
               {(["Drained", "Neutral", "Energised"] as const).map((v) => (

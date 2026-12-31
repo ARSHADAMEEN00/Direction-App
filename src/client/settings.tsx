@@ -1,3 +1,4 @@
+import { ReminderSettings } from "./reminders";
 import React, { useState } from "react";
 import {
   areas,
@@ -50,6 +51,7 @@ export function SettingsPanel({
           Save
         </button>
       </div>
+      <ReminderSettings />
       <section className="card">
         <h2>Prayer times</h2>
         <p>

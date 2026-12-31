@@ -1,3 +1,4 @@
+import { setupPush } from "./push.ts";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
@@ -13,7 +14,10 @@ import { connect } from "./db.ts";
 import { initial, schema, type State } from "../shared/model.ts";
 const prod = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT || 3000);
-const origin = process.env.APP_ORIGIN || "http://localhost:" + port;
+const origin =
+  process.env.APP_ORIGIN ||
+  process.env.RENDER_EXTERNAL_URL ||
+  "http://localhost:" + port;
 if (prod && !origin.startsWith("https://")) throw Error("Set HTTPS APP_ORIGIN");
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const random = () => randomBytes(32).toString("hex");
@@ -208,7 +212,12 @@ for (const route of ["signup", "login"]) {
       expires: new Date(Date.now() + 2592000000),
     });
     const previous = getCookie(c, "session");
-    if (previous) await sessions.deleteOne({ _id: hash(previous) });
+    if (previous) {
+      await sessions.deleteOne({ _id: hash(previous) });
+      await db
+        .collection("push_devices")
+        .deleteMany({ session: hash(previous) });
+    }
     deleteCookie(c, "device", opts);
     setCookie(c, "session", session, { ...opts, maxAge: 2592000 });
     return c.json({ ok: true }, signup ? 201 : 200);
@@ -220,7 +229,11 @@ function auth(c: Parameters<typeof getCookie>[0]) {
     expires: { $gt: new Date() },
   });
 }
+const stopPush = await setupPush(app, db, origin, auth);
 app.post(api + "/logout", async (c) => {
+  await db
+    .collection("push_devices")
+    .deleteMany({ session: hash(getCookie(c, "session") || "") });
   await sessions.deleteOne({ _id: hash(getCookie(c, "session") || "") });
   deleteCookie(c, "session", opts);
   return c.json({ ok: true });
@@ -269,4 +282,7 @@ const server = serve({
   port,
 });
 console.log("Direction", origin);
-process.on("SIGTERM", () => server.close(() => client.close()));
+process.on("SIGTERM", () => {
+  stopPush();
+  server.close(() => client.close());
+});

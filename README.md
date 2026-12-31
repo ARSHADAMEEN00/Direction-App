@@ -58,3 +58,11 @@ This prototype uses one revision-checked document per account and account-specif
 ## Interface and product trial
 
 See [30-day trial and package comparison](docs/product-trial.md). The React interface uses Konsta in iOS mode, Lucide, and an Apple system font with a bundled Inter fallback. Run `node scripts/sky.mjs` to regenerate the original landscape assets. The plus button adds a dated activity without editing the template. The Reflection tab provides a shortcut to the nightly questions. Yesterday’s suggested change is available until you write an intention.
+
+## Reminders
+
+In Settings → Reminders, enable notifications separately on each device, then use Send test alert. On iPhone, open the Render URL in Safari, use Share → Add to Home Screen and open the installed app before enabling notifications. Allow permission when prompted. Task titles are shown on the lock screen. Signing out removes the current session’s subscription. Re-enable after a new sign-in.
+
+While the page is open, Direction checks the local timetable every five seconds and shows unfinished activities in Today. The server checks subscriptions every 15 seconds while running. Each incomplete block gets a start reminder, with a single follow-up for non-worship activities still open at the scheduled end. A short grace window avoids sending a backlog after sleep. Offline ticks cannot suppress server alerts until synced. No push service guarantees exact delivery. Render Free sleeps after inactivity and can miss notifications. Use an independent alarm for time-critical events.
+
+Push keys are generated once per origin and stored server-side in MongoDB. No push secrets belong in Git. On Render the service uses RENDER_EXTERNAL_URL by default. For a custom domain set APP_ORIGIN to the exact HTTPS origin. Configure MONGODB_URI as a secret. MONGODB_DB defaults to direction_trial.
