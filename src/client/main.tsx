@@ -3,18 +3,28 @@ import { createRoot } from "react-dom/client";
 import {
   local,
   makeDay,
+  matchesTemplateBlock,
   overlaps,
+  removeEntry,
   shift,
   type State,
   type Entry,
   type Day,
 } from "../shared/model";
-import { start, post, save, logout, preview } from "./sync";
+import { start, post, save, logout } from "./sync";
 import { Due, LiveAlert } from "./reminders";
+import { installAudioUnlock } from "./alarm";
+import { applyTheme, readCachedTheme, watchSystemTheme } from "./theme";
+import {
+  markPostLoginPrompts,
+  PermissionPrompts,
+  resolvePostLoginPrompts,
+  type PermissionStep,
+} from "./permissions";
 import { SettingsPanel } from "./settings";
 import "./style.css";
-if (!preview && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js");
+applyTheme(readCachedTheme());
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 import { App as Cupertino, Segmented, SegmentedButton } from "konsta/react";
 import {
   CalendarDays,
@@ -36,7 +46,14 @@ import {
   CloudCheck,
   CloudOff,
 } from "lucide-react";
-import { AddBlock, Focus, SymbolFor, lengthText } from "./planner";
+import {
+  AddBlock,
+  Focus,
+  RemoveDialog,
+  SwipeEvent,
+  SymbolFor,
+  lengthText,
+} from "./planner";
 function Icon({ n }: { n: number }) {
   const Glyph = [
     CalendarDays,
@@ -95,7 +112,7 @@ function Login() {
     <main className="login">
       <section className="welcome">
         <header>
-          <img src={import.meta.env.BASE_URL + "icon.svg"} width="40" alt="" />
+          <img src="/icon.svg" width="40" alt="" />
           Direction
         </header>
         <h1>
@@ -116,8 +133,10 @@ function Login() {
                 signup ? "/signup" : "/login",
                 Object.fromEntries(new FormData(e.currentTarget)),
               );
-              if (r.ok) location.reload();
-              else
+              if (r.ok) {
+                markPostLoginPrompts(signup);
+                location.reload();
+              } else
                 msg(
                   r.status === 429
                     ? "Too many attempts. Try again in 10 minutes."
@@ -211,11 +230,24 @@ function App() {
     [selected, pick] = useState(""),
     [open, expand] = useState(-1),
     [energy, ask] = useState(-1),
-    [intent, write] = useState(false);
+    [intent, write] = useState(false),
+    [swiped, setSwiped] = useState(-1),
+    [removing, setRemoving] = useState<number | null>(null),
+    [promptQueue, setPromptQueue] = useState<PermissionStep[]>([]);
   useEffect(() => {
     start((d) => show(d ?? null), label);
+    const stopUnlock = installAudioUnlock();
     const refresh = () => tick(new Date());
     const t = setInterval(refresh, 5000);
+    let minuteTimer = 0;
+    const scheduleMinute = () => {
+      const delay = 60000 - (Date.now() % 60000) + 40;
+      minuteTimer = window.setTimeout(() => {
+        refresh();
+        scheduleMinute();
+      }, delay);
+    };
+    scheduleMinute();
     const visit = (event: MessageEvent) => {
       if (event.data?.action === "open-today") {
         go(0);
@@ -228,16 +260,37 @@ function App() {
     navigator.serviceWorker?.addEventListener("message", visit);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      stopUnlock();
       clearInterval(t);
+      window.clearTimeout(minuteTimer);
       document.removeEventListener("visibilitychange", refresh);
       navigator.serviceWorker?.removeEventListener("message", visit);
     };
   }, []);
+  const hasData = !!data;
+  useEffect(() => {
+    return watchSystemTheme(data?.settings.theme ?? readCachedTheme());
+  }, [data?.settings.theme]);
+  useEffect(() => {
+    if (!hasData || !data) {
+      setPromptQueue([]);
+      return;
+    }
+    let active = true;
+    void resolvePostLoginPrompts(data).then((steps) => {
+      if (active && steps.length) setPromptQueue(steps);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasData]);
   const today = data ? local(data.settings.zone, now) : null;
   useEffect(() => {
     pick("");
     expand(-1);
     ask(-1);
+    setSwiped(-1);
+    setRemoving(null);
     add(false);
     write(false);
     changeView(0);
@@ -270,6 +323,8 @@ function App() {
     pick("");
     expand(-1);
     ask(-1);
+    setSwiped(-1);
+    setRemoving(null);
     changeView(0);
     write(false);
     window.scrollTo(0, 0);
@@ -299,10 +354,12 @@ function App() {
     pick(d);
     expand(-1);
     ask(-1);
+    setSwiped(-1);
+    setRemoving(null);
     write(false);
     changeView(0);
   }
-  const syncStatus = preview ? null : (
+  const syncStatus = (
     <span className="sync" role="status">
       {status === "Saved" ? <CloudCheck size={17} /> : <CloudOff size={17} />}
       {status}
@@ -310,19 +367,47 @@ function App() {
   );
   return (
     <main className={tab === 0 ? "home" : "subpage"}>
-      {preview && (
-        <aside className="preview">
-          <span>
-            Try Direction
-            <br />
-            <small>Changes reset on reload</small>
-          </span>
-          <a href="https://direction-app.onrender.com/">Open app ↗</a>
-        </aside>
+      {promptQueue.length > 0 && (
+        <PermissionPrompts
+          step={promptQueue[0]}
+          data={data}
+          onNext={() => setPromptQueue((q) => q.slice(1))}
+        />
+      )}
+      {removing !== null && day.blocks[removing] && (
+        <RemoveDialog
+          title={day.blocks[removing].title}
+          canRemoveAll={
+            isToday &&
+            data.settings.blocks.some((b) =>
+              matchesTemplateBlock(
+                b,
+                day.blocks[removing],
+                new Date(date + "T12:00").getDay(),
+              ),
+            )
+          }
+          onToday={() => {
+            save(removeEntry(data, date, removing, "today"));
+            setRemoving(null);
+            setSwiped(-1);
+            expand(-1);
+            ask(-1);
+          }}
+          onAll={() => {
+            save(removeEntry(data, date, removing, "all"));
+            setRemoving(null);
+            setSwiped(-1);
+            expand(-1);
+            ask(-1);
+          }}
+          onClose={() => setRemoving(null)}
+        />
       )}
       <LiveAlert
         data={data}
         now={now}
+        paused={promptQueue.length > 0}
         open={(d, i) => {
           route(0);
           select(d);
@@ -331,7 +416,7 @@ function App() {
       />
       {tab !== 0 && (
         <header>
-          <img width="29" src={import.meta.env.BASE_URL + "icon.svg"} alt="" />
+          <img width="29" src="/icon.svg" alt="" />
           Direction{syncStatus}
         </header>
       )}
@@ -339,11 +424,7 @@ function App() {
         <>
           <div className="hero">
             <header>
-              <img
-                width="29"
-                src={import.meta.env.BASE_URL + "icon.svg"}
-                alt=""
-              />
+              <img width="29" src="/icon.svg" alt="" />
               Direction{syncStatus}
             </header>
             <div className="row spread">
@@ -383,6 +464,7 @@ function App() {
               current={current}
               toggle={toggle}
               open={jump}
+              onAdd={() => add(true)}
             />
           )}
           {isToday && <Due day={day} minute={today.minute} show={jump} />}
@@ -406,12 +488,29 @@ function App() {
               date={date}
               day={day}
               minute={today.minute}
+              canRepeat={isToday && data.settings.blocks.length < 80}
               close={() => add(false)}
-              submit={(blocks) => {
-                update({ blocks });
+              submit={(blocks, templateBlock) => {
+                const nextDays = {
+                  ...data.days,
+                  [date]: { ...day, blocks },
+                };
+                save(
+                  templateBlock
+                    ? {
+                        ...data,
+                        settings: {
+                          ...data.settings,
+                          blocks: [...data.settings.blocks, templateBlock],
+                        },
+                        days: nextDays,
+                      }
+                    : { ...data, days: nextDays },
+                );
                 add(false);
                 expand(-1);
                 ask(-1);
+                setSwiped(-1);
                 changeView(0);
               }}
             />
@@ -493,6 +592,25 @@ function App() {
                   </SegmentedButton>
                 ))}
               </Segmented>
+              {view === 0 && day.blocks.length === 0 && (
+                <section className="card empty-day">
+                  <h2>No events scheduled</h2>
+                  <p>
+                    Add an event for today, or set up your recurring timetable
+                    in Settings.
+                  </p>
+                  <div className="empty-actions">
+                    {isToday && (
+                      <button className="primary" onClick={() => add(true)}>
+                        <Plus size={19} /> Add event
+                      </button>
+                    )}
+                    <button className="switch" onClick={() => route(3)}>
+                      Open timetable in Settings
+                    </button>
+                  </div>
+                </section>
+              )}
               {view === 0 &&
                 day.blocks.map((b, i) => {
                   const q = /quran/i.test(b.title),
@@ -503,24 +621,28 @@ function App() {
                     family = /wife/i.test(b.title);
                   const canRate = b.area !== "Worship";
                   const h = b.start / 60;
+                  const sky =
+                    h < 5.25 || h >= 21
+                      ? "night"
+                      : h < 8
+                        ? "dawn"
+                        : h < 14
+                          ? "day"
+                          : h < 17
+                            ? "mint"
+                            : h < 18.6
+                              ? "sunset"
+                              : "plum";
                   return (
-                    <article
+                    <SwipeEvent
                       key={date + i}
                       id={"item-" + i}
-                      data-current={current === i}
-                      className={
-                        h < 5.25 || h >= 21
-                          ? "night"
-                          : h < 8
-                            ? "dawn"
-                            : h < 14
-                              ? "day"
-                              : h < 17
-                                ? "mint"
-                                : h < 18.6
-                                  ? "sunset"
-                                  : "plum"
-                      }
+                      title={b.title}
+                      current={current === i}
+                      sky={sky}
+                      swiped={swiped === i}
+                      onSwipeChange={(isOpen) => setSwiped(isOpen ? i : -1)}
+                      onRemove={() => setRemoving(i)}
                     >
                       <div className="row">
                         <button
@@ -650,30 +772,17 @@ function App() {
                               }
                             />
                           </label>
-                          {b.extra && isToday && (
-                            <button
-                              className="danger"
-                              onClick={() => {
-                                if (
-                                  confirm("Remove this activity from today?")
-                                ) {
-                                  update({
-                                    blocks: day.blocks.filter(
-                                      (_, j) => i !== j,
-                                    ),
-                                  });
-                                  expand(-1);
-                                  ask(-1);
-                                }
-                              }}
-                            >
-                              Remove activity
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => setRemoving(i)}
+                          >
+                            Remove event
+                          </button>
                           <button onClick={() => expand(-1)}>Close</button>
                         </div>
                       )}
-                    </article>
+                    </SwipeEvent>
                   );
                 })}
               <section id="reflection" className="card">

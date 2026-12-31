@@ -30,8 +30,8 @@ function prayer(prayer: Prayer, offset = 0): Time {
   return { prayer, offset };
 }
 
-export const ameen: Template = {
-  title: "Ameen’s Day",
+export const example: Template = {
+  title: "Example",
   version: 1,
   blocks: [
     block("Tahajjud", "Worship", prayer("fajr", -30), 30),
@@ -68,6 +68,8 @@ export const ameen: Template = {
     block("Sleep", "Rest", "22:00", 420),
   ],
 };
+
+export const ameen = example;
 
 // Copy schedule fields only. Never carry over the author's account or activity data.
 export function copySchedule(template: Template): Block[] {

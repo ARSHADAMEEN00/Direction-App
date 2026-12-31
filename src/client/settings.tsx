@@ -1,5 +1,7 @@
 import { ReminderSettings } from "./reminders";
 import React, { useState } from "react";
+import { Segmented, SegmentedButton } from "konsta/react";
+import { SunMoon } from "lucide-react";
 import {
   areas,
   archive,
@@ -11,12 +13,13 @@ import {
   type State,
 } from "../shared/model";
 import {
-  ameen,
+  example,
   copySchedule,
   type Block,
   type Prayer,
 } from "../shared/templates";
-import { save, accountEmail, preview } from "./sync";
+import { save, accountEmail } from "./sync";
+import { applyTheme } from "./theme";
 export function SettingsPanel({
   data,
   date,
@@ -51,7 +54,54 @@ export function SettingsPanel({
           Save
         </button>
       </div>
-      {!preview && <ReminderSettings />}
+      <section className="card appearance">
+        <h2>
+          <SunMoon size={21} /> Appearance
+        </h2>
+        <p>Choose Light, Dark, or follow your device settings.</p>
+        <Segmented strong rounded className="mode theme-picker">
+          {(
+            [
+              ["light", "Light"],
+              ["dark", "Dark"],
+              ["system", "System"],
+            ] as const
+          ).map(([mode, label]) => (
+            <SegmentedButton
+              key={mode}
+              active={(s.theme ?? "system") === mode}
+              aria-pressed={(s.theme ?? "system") === mode}
+              onClick={() => {
+                applyTheme(mode);
+                set((prev) => ({ ...prev, theme: mode }));
+                save({
+                  ...data,
+                  settings: { ...data.settings, theme: mode },
+                });
+                say(label + " theme active");
+              }}
+            >
+              {label}
+            </SegmentedButton>
+          ))}
+        </Segmented>
+      </section>
+      <ReminderSettings
+        alarmEnabled={s.alarm !== false}
+        onToggleAlarm={() => {
+          const next = s.alarm === false;
+          set((prev) => ({ ...prev, alarm: next }));
+          save({
+            ...data,
+            settings: { ...data.settings, alarm: next },
+          });
+          say(
+            next
+              ? "5-second task start alarm on"
+              : "5-second task start alarm off",
+          );
+        }}
+      />
       <section className="card">
         <h2>Prayer times</h2>
         <p>
@@ -175,11 +225,20 @@ export function SettingsPanel({
         <summary>My timetable</summary>
         <button
           onClick={() =>
-            confirm("Replace the draft with Ameen’s Day?") &&
-            set({ ...s, blocks: copySchedule(ameen) })
+            confirm(
+              "Replace your timetable draft with the Example template?",
+            ) && set({ ...s, blocks: copySchedule(example) })
           }
         >
-          Use Ameen’s Day template
+          Use Example template
+        </button>
+        <button
+          onClick={() =>
+            confirm("Clear all events from your timetable draft?") &&
+            set({ ...s, blocks: [] })
+          }
+        >
+          Clear timetable (empty)
         </button>
         {s.blocks.map((b, i) => (
           <details key={i}>
@@ -307,58 +366,55 @@ export function SettingsPanel({
           + Add block
         </button>
       </details>
-      {!preview && (
-        <section className="card">
-          <h2>Personal data</h2>
-          <p>Signed in as {accountEmail()}</p>
-          <button
-            onClick={() => {
-              const a = document.createElement("a");
-              a.download = "direction-" + date + ".json";
-              a.href = URL.createObjectURL(
-                new Blob([archive(data)], { type: "application/json" }),
-              );
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-            }}
-          >
-            Export JSON ↓
-          </button>
-          <label>
-            Restore JSON
-            <input
-              type="file"
-              accept=".json"
-              onChange={async (e) => {
-                try {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const next = restore(await file.text());
-                  makeDay(next.settings, date);
-                  if (
-                    confirm("Replace all personal records with this export?")
-                  ) {
-                    save(next);
-                    set(next.settings);
-                    say("Imported");
-                  }
-                } catch {
-                  say("Invalid backup. Nothing changed.");
+      <section className="card">
+        <h2>Personal data</h2>
+        <p>Signed in as {accountEmail()}</p>
+        <button
+          onClick={() => {
+            const a = document.createElement("a");
+            a.download = "direction-" + date + ".json";
+            a.href = URL.createObjectURL(
+              new Blob([archive(data)], { type: "application/json" }),
+            );
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+          }}
+        >
+          Export JSON ↓
+        </button>
+        <label>
+          Restore JSON
+          <input
+            type="file"
+            accept=".json"
+            onChange={async (e) => {
+              try {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const next = restore(await file.text());
+                makeDay(next.settings, date);
+                if (confirm("Replace all personal records with this export?")) {
+                  applyTheme(next.settings.theme ?? "system");
+                  save(next);
+                  set(next.settings);
+                  say("Imported");
                 }
-              }}
-            />
-          </label>
-          <button
-            onClick={() =>
-              logout().catch(() =>
-                say("Connect and wait for changes to sync before signing out."),
-              )
-            }
-          >
-            Sign out
-          </button>
-        </section>
-      )}
+              } catch {
+                say("Invalid backup. Nothing changed.");
+              }
+            }}
+          />
+        </label>
+        <button
+          onClick={() =>
+            logout().catch(() =>
+              say("Connect and wait for changes to sync before signing out."),
+            )
+          }
+        >
+          Sign out
+        </button>
+      </section>
     </>
   );
 }

@@ -72,6 +72,12 @@ try {
   };
   await credentials();
   await click("Create account");
+  await page.getByRole("heading", { name: "Enable notifications" }).waitFor();
+  await click("Not now");
+  await page.getByRole("heading", { name: "Use your location" }).waitFor();
+  await click("Not now");
+  await page.getByRole("heading", { name: "Choose your schedule" }).waitFor();
+  await click("Example");
   await page.getByText("Today", { exact: true }).first().waitFor();
   await page.screenshot({ path: "/tmp/direction-today.png" });
   assert(await page.evaluate(() => document.body.scrollWidth <= 360));
@@ -121,7 +127,34 @@ try {
   await walk.waitFor();
   assert.equal(await walk.getAttribute("aria-pressed"), "true");
   await click("Settings");
+  await page.getByRole("heading", { name: "Appearance" }).waitFor();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await click("Light");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "light",
+  );
+  assert.equal(
+    await page.evaluate(() =>
+      document.documentElement.classList.contains("dark"),
+    ),
+    false,
+  );
+  await click("System");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+    "dark",
+  );
+  await page.emulateMedia({ colorScheme: "light" });
   await page.getByRole("heading", { name: "Reminders" }).waitFor();
+  const alarmToggle = page.getByRole("button", { name: /Task start alarm/i });
+  assert.equal(await alarmToggle.getAttribute("aria-pressed"), "true");
+  await alarmToggle.click();
+  assert.equal(await alarmToggle.getAttribute("aria-pressed"), "false");
+  await alarmToggle.click();
+  assert.equal(await alarmToggle.getAttribute("aria-pressed"), "true");
+  await click("Test 5-second alarm");
+  await click("Stop 5-second alarm");
   const config = await (
     await page.request.get(origin + "/api/v1/reminders")
   ).json();
@@ -167,14 +200,34 @@ try {
   await page.getByText("Welcome back").waitFor();
   await credentials();
   await click("Sign in");
+  await page.getByRole("heading", { name: "Enable notifications" }).waitFor();
+  await click("Not now");
+  await page.getByRole("heading", { name: "Use your location" }).waitFor();
+  await page.context().grantPermissions(["geolocation"], { origin });
+  await page
+    .context()
+    .setGeolocation({ latitude: 11.2588, longitude: 75.7804 });
+  await click("Allow location");
   await walk.waitFor();
+  await saved();
   const second = await browser.newPage();
+  await second
+    .context()
+    .grantPermissions(["notifications", "geolocation"], { origin });
   await second.goto(origin);
   await second.locator("[name=email]").fill("test@example.invalid");
   await second.locator("[name=password]").fill(code.slice(0, 6));
   await second.getByText("Sign in", { exact: true }).click();
   second.setDefaultTimeout(8000);
   await second.getByText("Make time", { exact: true }).waitFor();
+  assert.equal(
+    await second.getByRole("heading", { name: "Enable notifications" }).count(),
+    0,
+  );
+  assert.equal(
+    await second.getByRole("heading", { name: "Use your location" }).count(),
+    0,
+  );
   const state = async (p) =>
     await (await p.request.get(origin + "/api/v1/state")).json();
   const first = await state(page);
@@ -192,9 +245,13 @@ try {
     .waitFor();
   await second.locator("[name=email]").fill("other@example.invalid");
   await second.getByText("Create account", { exact: true }).click();
-  await second.getByText("Write one intention for today").waitFor();
+  await second.getByRole("heading", { name: "Choose your schedule" }).waitFor();
+  await second.getByText("Create empty", { exact: true }).click();
+  await second.getByText("No events scheduled", { exact: true }).waitFor();
+  await second.getByText("Saved", { exact: true }).waitFor();
   const other = await state(second);
   assert.notEqual(first.user_id, other.user_id);
+  assert.deepEqual(other.data.settings.blocks, []);
   assert.deepEqual(other.data.days, {});
   assert.equal(other.data.history.length, 0);
   const stale = await second.request.put(origin + "/api/v1/state", {
@@ -202,9 +259,64 @@ try {
     data: { data: first.data, rev: 0 },
   });
   assert.equal(stale.status(), 401);
-  assert.equal((await state(second)).rev, 0);
+  assert.equal((await state(second)).rev, other.rev);
+  await second.getByText("Add event", { exact: true }).click();
+  await second.getByPlaceholder("What’s the plan?").fill("Daily focus");
+  await second.getByLabel("Start", { exact: true }).fill("08:00");
+  await second.getByRole("button", { name: /Repeat in my timetable/i }).click();
+  await second.getByText("Add activity", { exact: true }).click();
+  await second.getByLabel("Complete Daily focus", { exact: true }).waitFor();
+  const swipeRow = second.locator(".swipe-content").first();
+  const box = await swipeRow.boundingBox();
+  await second.mouse.move(box.x + box.width - 24, box.y + box.height / 2);
+  await second.mouse.down();
+  await second.mouse.move(box.x + box.width - 140, box.y + box.height / 2, {
+    steps: 8,
+  });
+  await second.mouse.up();
+  await second.getByLabel("Remove Daily focus", { exact: true }).click();
+  await second.getByText("Remove for today only", { exact: true }).click();
+  await second.getByText("No events scheduled", { exact: true }).waitFor();
+  await second.getByText("Saved", { exact: true }).waitFor();
+  assert.equal((await state(second)).data.settings.blocks.length, 1);
+  await second.getByText("Add event", { exact: true }).click();
+  await second.getByPlaceholder("What’s the plan?").fill("Evening review");
+  await second.getByLabel("Start", { exact: true }).fill("18:00");
+  await second.getByRole("button", { name: /Repeat in my timetable/i }).click();
+  await second.getByText("Add activity", { exact: true }).click();
+  const swipeRow2 = second.locator(".swipe-content").first();
+  const box2 = await swipeRow2.boundingBox();
+  await second.mouse.move(box2.x + box2.width - 24, box2.y + box2.height / 2);
+  await second.mouse.down();
+  await second.mouse.move(box2.x + box2.width - 140, box2.y + box2.height / 2, {
+    steps: 8,
+  });
+  await second.mouse.up();
+  await second.getByLabel("Remove Evening review", { exact: true }).click();
+  await second.getByText("Remove completely", { exact: true }).click();
+  await second.getByText("No events scheduled", { exact: true }).waitFor();
+  await second.getByText("Saved", { exact: true }).waitFor();
+  assert.equal((await state(second)).data.settings.blocks.length, 1);
   await second.getByText("Write one intention for today").click();
   await second.locator("textarea").first().fill("Second account");
+  await second.getByText("Saved", { exact: true }).waitFor();
+  if (new Date().getSeconds() >= 55) await second.waitForTimeout(5500);
+  const nowHHMM = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+  await second.getByLabel("Add to today", { exact: true }).click();
+  await second.getByPlaceholder("What’s the plan?").fill("Alarm check");
+  await second.getByLabel("Start", { exact: true }).fill(nowHHMM);
+  await second.getByText("Add activity", { exact: true }).click();
+  await second.locator('.live-alert[data-ringing="true"]').waitFor();
+  await second.getByLabel("Stop alarm", { exact: true }).click();
+  assert.equal(
+    await second.locator('.live-alert[data-ringing="true"]').count(),
+    0,
+  );
   await second.getByText("Saved", { exact: true }).waitFor();
   assert.deepEqual((await state(page)).data, first.data);
   await page.clock.setFixedTime(new Date(Date.now() + 86400000));

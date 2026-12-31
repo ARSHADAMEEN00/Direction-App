@@ -35,8 +35,22 @@ test("Karachi prayers, offsets, Friday and overlaps", () => {
 });
 test("round trip and reject invalid imports", () => {
   const data = initial();
+  assert.equal(data.settings.alarm, true);
+  assert.equal(data.settings.theme, "system");
   data.days["2027-01-01"] = makeDay(data.settings, "2027-01-01");
   data.days["2027-01-01"].blocks[0].done = true;
   assert.deepEqual(restore(archive(data)), data);
+  data.settings.alarm = false;
+  data.settings.theme = "light";
+  assert.equal(restore(archive(data)).settings.alarm, false);
+  assert.equal(restore(archive(data)).settings.theme, "light");
+  const legacy = JSON.parse(archive(data));
+  delete legacy.settings.alarm;
+  delete legacy.settings.theme;
+  assert.equal(restore(JSON.stringify(legacy)).settings.alarm, true);
+  assert.equal(restore(JSON.stringify(legacy)).settings.theme, "system");
+  legacy.settings.blocks = [];
+  assert.deepEqual(restore(JSON.stringify(legacy)).settings.blocks, []);
+  assert.deepEqual(makeDay(legacy.settings, "2027-01-01").blocks, []);
   assert.throws(() => restore('{"format":2}'));
 });

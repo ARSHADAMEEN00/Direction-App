@@ -6,6 +6,7 @@ import {
   archive,
   restore,
   overlaps,
+  removeEntry,
 } from "../src/shared/model.ts";
 test("a one-off activity survives restore without changing tomorrow or the template", () => {
   const data = initial();
@@ -29,5 +30,37 @@ test("a one-off activity survives restore without changing tomorrow or the templ
       (b) => b.title === extra.title,
     ),
     false,
+  );
+});
+test("removing a template event for today only vs completely only affects this user state", () => {
+  const data = initial();
+  const otherUser = initial();
+  const todayBlocks = makeDay(data.settings, "2027-01-04").blocks;
+  const walkIdx = todayBlocks.findIndex((b) => b.title === "Walk");
+  const todayOnly = removeEntry(data, "2027-01-04", walkIdx, "today");
+  assert.equal(
+    todayOnly.days["2027-01-04"].blocks.some((b) => b.title === "Walk"),
+    false,
+  );
+  assert.equal(
+    makeDay(todayOnly.settings, "2027-01-05").blocks.some(
+      (b) => b.title === "Walk",
+    ),
+    true,
+  );
+  const completely = removeEntry(data, "2027-01-04", walkIdx, "all");
+  assert.equal(
+    completely.days["2027-01-04"].blocks.some((b) => b.title === "Walk"),
+    false,
+  );
+  assert.equal(
+    makeDay(completely.settings, "2027-01-05").blocks.some(
+      (b) => b.title === "Walk",
+    ),
+    false,
+  );
+  assert.equal(
+    otherUser.settings.blocks.some((b) => b.title === "Walk"),
+    true,
   );
 });

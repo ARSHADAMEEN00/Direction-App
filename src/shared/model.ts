@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CalculationMethod, PrayerTimes, Coordinates, Madhab } from "adhan";
-import { ameen, copySchedule, type Block } from "./templates.ts";
+import { example, copySchedule, type Block } from "./templates.ts";
 export const areas = [
   "Worship",
   "Health",
@@ -10,6 +10,8 @@ export const areas = [
   "Rest",
 ] as const;
 export const prayers = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
+export const themes = ["system", "light", "dark"] as const;
+export type Theme = (typeof themes)[number];
 export const methods = [
   "Karachi",
   "MuslimWorldLeague",
@@ -52,7 +54,9 @@ const settings = z.object({
   adjust: z.record(z.enum(prayers), z.int().min(-180).max(180)),
   friday: clock,
   confirmed: z.boolean(),
-  blocks: z.array(block).min(1).max(80),
+  alarm: z.boolean().default(true),
+  theme: z.enum(themes).default("system"),
+  blocks: z.array(block).max(80),
 });
 const entry = block.extend({
   extra: z.boolean().optional(),
@@ -88,11 +92,13 @@ export const initial = (): State => ({
     lat: 11.2588,
     lng: 75.7804,
     confirmed: false,
+    alarm: true,
+    theme: "system",
     method: "Karachi",
     hanafi: false,
     adjust: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
     friday: "12:30",
-    blocks: copySchedule(ameen),
+    blocks: copySchedule(example),
   },
   days: {},
   history: [],
@@ -141,6 +147,42 @@ export function makeDay(s: Settings, date: string): Day {
       .filter((b) => b.weekdays.includes(d.getDay()))
       .map((b) => ({ ...b, start: start(b), done: false }))
       .sort((a, b) => a.start - b.start),
+  };
+}
+export function matchesTemplateBlock(b: Block, entry: Entry, weekday: number) {
+  return (
+    !entry.extra &&
+    b.title === entry.title &&
+    b.area === entry.area &&
+    b.durationMinutes === entry.durationMinutes &&
+    JSON.stringify(b.time) === JSON.stringify(entry.time) &&
+    b.weekdays.includes(weekday)
+  );
+}
+export function removeEntry(
+  data: State,
+  date: string,
+  index: number,
+  scope: "today" | "all",
+): State {
+  const day = data.days[date] ?? makeDay(data.settings, date);
+  const entry = day.blocks[index];
+  if (!entry) return data;
+  const nextDays = {
+    ...data.days,
+    [date]: { ...day, blocks: day.blocks.filter((_, j) => j !== index) },
+  };
+  if (scope === "today") return { ...data, days: nextDays };
+  const weekday = new Date(date + "T12:00").getDay();
+  return {
+    ...data,
+    settings: {
+      ...data.settings,
+      blocks: data.settings.blocks.filter(
+        (b) => !matchesTemplateBlock(b, entry, weekday),
+      ),
+    },
+    days: nextDays,
   };
 }
 export function overlaps(blocks: Entry[], b: Entry) {

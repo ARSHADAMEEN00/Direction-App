@@ -1,5 +1,3 @@
-import { initial } from "../shared/model";
-export const preview = import.meta.env.MODE === "pages";
 import type { State } from "../shared/model";
 type Cache = {
   user_id: string;
@@ -54,10 +52,6 @@ function clear() {
   render();
 }
 export function save(data: State) {
-  if (preview) {
-    render(data);
-    return;
-  }
   if (!cache) return;
   cache = { ...cache, data, dirty: true };
   persist();
@@ -128,10 +122,6 @@ async function sync() {
 export async function start(show: typeof render, label: typeof status) {
   render = show;
   status = label;
-  if (preview) {
-    render(initial());
-    return;
-  }
   try {
     const r = await fetch(api + "/state");
     if (r.status === 401) {

@@ -34,6 +34,15 @@ test("Friday, prayer offsets, start and deadline in the user's timezone", () => 
   for (const m of [360, 420])
     assert(!scheduledAlerts(d, at(m)).some((e) => e.title === "Walk"));
 });
+test("back-to-back tasks emit both due and start events at the boundary", () => {
+  const d = initial();
+  const atBoundary = scheduledAlerts(d, at(420));
+  assert.equal(atBoundary.find((e) => e.title === "Walk")?.type, "due");
+  assert.equal(
+    atBoundary.find((e) => e.title === "Bath and get ready")?.type,
+    "start",
+  );
+});
 test("stable duplicate prevention during retry grace, no late flood", () => {
   const d = initial(),
     find = (m) => scheduledAlerts(d, at(m), 1).find((e) => e.title === "Walk");
