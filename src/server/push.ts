@@ -132,9 +132,9 @@ export async function setupPush(
         await sendNotification(
           device.subscription,
           JSON.stringify({
-            title: "Direction",
+            title: "Daywise",
             body: "Test received. Task reminders are on.",
-            tag: "direction-test",
+            tag: "daywise-test",
           }),
           options,
         );

@@ -1,12 +1,36 @@
 {
-  "name": "Direction",
-  "short_name": "Direction",
+  "name": "Daywise",
+  "short_name": "Daywise",
+  "description": "Balance your day and stay on track across work, health, learning, family, rest, and optional prayer times.",
   "display": "standalone",
   "start_url": "/",
   "background_color": "#f2f2f7",
   "theme_color": "#f2f2f7",
+  "categories": ["productivity", "lifestyle", "health"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "/apple.png", "sizes": "180x180", "type": "image/png" }
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

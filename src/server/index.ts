@@ -286,7 +286,7 @@ const server = serve({
   hostname: prod ? "0.0.0.0" : "127.0.0.1",
   port,
 });
-console.log("Direction", origin);
+console.log("Daywise", origin);
 process.on("SIGTERM", () => {
   stopPush();
   server.close(() => client.close());

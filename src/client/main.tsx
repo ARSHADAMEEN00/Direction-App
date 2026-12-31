@@ -113,12 +113,12 @@ function Login() {
       <section className="welcome">
         <header>
           <img src="/icon.svg" width="40" alt="" />
-          Direction
+          Daywise
         </header>
         <h1>
-          Make time for
+          Balance your day.
           <br />
-          what matters.
+          Stay on track.
         </h1>
       </section>
       <div className="sheet">
@@ -213,7 +213,7 @@ function Login() {
           >
             {signup
               ? "Already have an account? Sign in"
-              : "New to Direction? Sign up"}
+              : "New to Daywise? Sign up"}
           </button>
         </form>
       </div>
@@ -295,7 +295,7 @@ function App() {
     write(false);
     changeView(0);
   }, [today?.date]);
-  if (data === undefined) return <main>Opening Direction…</main>;
+  if (data === undefined) return <main>Opening Daywise…</main>;
   if (!data || !today) return <Login />;
   const s = data.settings,
     date = selected || today.date,
@@ -371,7 +371,14 @@ function App() {
         <PermissionPrompts
           step={promptQueue[0]}
           data={data}
-          onNext={() => setPromptQueue((q) => q.slice(1))}
+          onNext={(options) =>
+            setPromptQueue((q) => {
+              const rest = q.slice(1);
+              return options?.skipLocation
+                ? rest.filter((item) => item !== "location")
+                : rest;
+            })
+          }
         />
       )}
       {removing !== null && day.blocks[removing] && (
@@ -417,7 +424,7 @@ function App() {
       {tab !== 0 && (
         <header>
           <img width="29" src="/icon.svg" alt="" />
-          Direction{syncStatus}
+          Daywise{syncStatus}
         </header>
       )}
       {tab === 0 && (
@@ -425,7 +432,7 @@ function App() {
           <div className="hero">
             <header>
               <img width="29" src="/icon.svg" alt="" />
-              Direction{syncStatus}
+              Daywise{syncStatus}
             </header>
             <div className="row spread">
               <h1>{isToday ? "Today" : fmt(date, { weekday: "long" })}</h1>
@@ -562,7 +569,7 @@ function App() {
               30 days · Revisit your direction →
             </button>
           )}
-          {!s.confirmed && (
+          {s.worshipper !== false && !s.confirmed && (
             <button className="notice" onClick={() => route(3)}>
               <MapPin size={17} />
               Kozhikode · Set prayer location <ChevronRight size={17} />

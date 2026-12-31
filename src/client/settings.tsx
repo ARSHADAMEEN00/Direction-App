@@ -1,7 +1,7 @@
 import { ReminderSettings } from "./reminders";
 import React, { useState } from "react";
 import { Segmented, SegmentedButton } from "konsta/react";
-import { SunMoon } from "lucide-react";
+import { SlidersHorizontal, SunMoon } from "lucide-react";
 import {
   areas,
   archive,
@@ -13,8 +13,11 @@ import {
   type State,
 } from "../shared/model";
 import {
+  buildTemplate,
   example,
   copySchedule,
+  interestOptions,
+  roleOptions,
   type Block,
   type Prayer,
 } from "../shared/templates";
@@ -102,96 +105,220 @@ export function SettingsPanel({
           );
         }}
       />
-      <section className="card">
-        <h2>Prayer times</h2>
+      <section className="card profile-settings">
+        <h2>
+          <SlidersHorizontal size={21} /> Profile &amp; template
+        </h2>
         <p>
-          {s.lat === 11.2588 && s.lng === 75.7804
-            ? "Default location · Kozhikode, Kerala"
-            : "Using your coordinates"}
+          Choose whether to include prayer times, your routine, and interests to
+          generate a starter timetable.
         </p>
         <button
-          onClick={() =>
-            navigator.geolocation.getCurrentPosition(
-              (pos) =>
-                set({
-                  ...s,
-                  lat: +pos.coords.latitude.toFixed(5),
-                  lng: +pos.coords.longitude.toFixed(5),
-                }),
-              () => say("Enter coordinates manually."),
-            )
-          }
+          type="button"
+          className="profile-toggle"
+          aria-pressed={s.worshipper !== false}
+          onClick={() => {
+            const nextWorshipper = s.worshipper === false;
+            const nextInterests = nextWorshipper
+              ? s.interests
+              : s.interests.filter((x) => x !== "Quran");
+            set((prev) => ({
+              ...prev,
+              worshipper: nextWorshipper,
+              interests: nextInterests,
+            }));
+            save({
+              ...data,
+              settings: {
+                ...data.settings,
+                worshipper: nextWorshipper,
+                interests: nextInterests,
+              },
+            });
+            say(
+              nextWorshipper ? "Prayer times enabled" : "Prayer times hidden",
+            );
+          }}
         >
-          Use current location ↗
+          <span>Include prayer times</span>
+          <span className="alarm-state">
+            {s.worshipper !== false ? "On" : "Off"}
+          </span>
         </button>
-        <div className="grid grid-cols-2 gap-3">
-          {(["lat", "lng"] as const).map((k) => (
-            <label key={k}>
-              {k === "lat" ? "Latitude" : "Longitude"}
-              <input
-                type="number"
-                step="any"
-                defaultValue={s[k]}
-                key={s[k]}
-                onBlur={(e) => set({ ...s, [k]: +e.target.value })}
-              />
-            </label>
-          ))}
+        <div className="question-group">
+          <span className="question-label">Routine</span>
+          <div className="choice-grid">
+            {roleOptions.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className="choice-pill"
+                aria-pressed={(s.role ?? "working") === item.value}
+                onClick={() => {
+                  set((prev) => ({ ...prev, role: item.value }));
+                  save({
+                    ...data,
+                    settings: { ...data.settings, role: item.value },
+                  });
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <label>
-          Timezone
-          <input
-            value={s.zone}
-            onChange={(e) => set({ ...s, zone: e.target.value })}
-          />
-        </label>
-        <label>
-          Method
-          <select
-            value={s.method}
-            onChange={(e) =>
-              set({ ...s, method: e.target.value as typeof s.method })
+        <div className="question-group">
+          <span className="question-label">Interests</span>
+          <div className="choice-chips">
+            {interestOptions
+              .filter((item) => s.worshipper !== false || !item.worshipOnly)
+              .map((item) => {
+                const selected = (s.interests ?? []).includes(item.value);
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    className="choice-pill"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      const nextInterests = selected
+                        ? (s.interests ?? []).filter((x) => x !== item.value)
+                        : [...(s.interests ?? []), item.value];
+                      set((prev) => ({ ...prev, interests: nextInterests }));
+                      save({
+                        ...data,
+                        settings: {
+                          ...data.settings,
+                          interests: nextInterests,
+                        },
+                      });
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="profile-action"
+          onClick={() => {
+            if (
+              s.blocks.length &&
+              !confirm(
+                "Replace your timetable with a template from your profile and interests?",
+              )
+            )
+              return;
+            const blocks = buildTemplate({
+              worshipper: s.worshipper !== false,
+              role: s.role ?? "working",
+              interests: s.interests ?? [],
+            });
+            set((prev) => ({ ...prev, blocks }));
+            save({
+              ...data,
+              settings: { ...data.settings, blocks },
+            });
+            say("Template updated from profile");
+          }}
+        >
+          Create template from profile
+        </button>
+      </section>
+      {s.worshipper !== false && (
+        <section className="card">
+          <h2>Prayer times</h2>
+          <p>
+            {s.lat === 11.2588 && s.lng === 75.7804
+              ? "Default location · Kozhikode, Kerala"
+              : "Using your coordinates"}
+          </p>
+          <button
+            onClick={() =>
+              navigator.geolocation.getCurrentPosition(
+                (pos) =>
+                  set({
+                    ...s,
+                    lat: +pos.coords.latitude.toFixed(5),
+                    lng: +pos.coords.longitude.toFixed(5),
+                  }),
+                () => say("Enter coordinates manually."),
+              )
             }
           >
-            {methods.map((m) => (
-              <option key={m}>{m}</option>
+            Use current location ↗
+          </button>
+          <div className="grid grid-cols-2 gap-3">
+            {(["lat", "lng"] as const).map((k) => (
+              <label key={k}>
+                {k === "lat" ? "Latitude" : "Longitude"}
+                <input
+                  type="number"
+                  step="any"
+                  defaultValue={s[k]}
+                  key={s[k]}
+                  onBlur={(e) => set({ ...s, [k]: +e.target.value })}
+                />
+              </label>
             ))}
-          </select>
-        </label>
-        <label>
-          Asr
-          <select
-            value={+s.hanafi}
-            onChange={(e) => set({ ...s, hanafi: !!+e.target.value })}
-          >
-            <option value={0}>Shafi</option>
-            <option value={1}>Hanafi</option>
-          </select>
-        </label>
-        <label>
-          Jumu’ah
-          <input
-            type="time"
-            value={s.friday}
-            onChange={(e) => set({ ...s, friday: e.target.value })}
-          />
-        </label>
-        <details>
-          <summary>Mosque adjustments · minutes</summary>
-          {prayers.map((p) => (
-            <label key={p}>
-              {p}
-              <input
-                type="number"
-                value={s.adjust[p]}
-                onChange={(e) =>
-                  set({ ...s, adjust: { ...s.adjust, [p]: +e.target.value } })
-                }
-              />
-            </label>
-          ))}
-        </details>
-      </section>
+          </div>
+          <label>
+            Timezone
+            <input
+              value={s.zone}
+              onChange={(e) => set({ ...s, zone: e.target.value })}
+            />
+          </label>
+          <label>
+            Method
+            <select
+              value={s.method}
+              onChange={(e) =>
+                set({ ...s, method: e.target.value as typeof s.method })
+              }
+            >
+              {methods.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Asr
+            <select
+              value={+s.hanafi}
+              onChange={(e) => set({ ...s, hanafi: !!+e.target.value })}
+            >
+              <option value={0}>Shafi</option>
+              <option value={1}>Hanafi</option>
+            </select>
+          </label>
+          <label>
+            Jumu’ah
+            <input
+              type="time"
+              value={s.friday}
+              onChange={(e) => set({ ...s, friday: e.target.value })}
+            />
+          </label>
+          <details>
+            <summary>Mosque adjustments · minutes</summary>
+            {prayers.map((p) => (
+              <label key={p}>
+                {p}
+                <input
+                  type="number"
+                  value={s.adjust[p]}
+                  onChange={(e) =>
+                    set({ ...s, adjust: { ...s.adjust, [p]: +e.target.value } })
+                  }
+                />
+              </label>
+            ))}
+          </details>
+        </section>
+      )}
       <p>
         {data.days[date]
           ? "Today has saved entries. Changes start tomorrow."
@@ -372,7 +499,7 @@ export function SettingsPanel({
         <button
           onClick={() => {
             const a = document.createElement("a");
-            a.download = "direction-" + date + ".json";
+            a.download = "daywise-" + date + ".json";
             a.href = URL.createObjectURL(
               new Blob([archive(data)], { type: "application/json" }),
             );

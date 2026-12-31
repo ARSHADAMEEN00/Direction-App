@@ -12,6 +12,15 @@ export const areas = [
 export const prayers = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 export const themes = ["system", "light", "dark"] as const;
 export type Theme = (typeof themes)[number];
+export const roles = ["working", "student", "freelancer", "home"] as const;
+export const interestIds = [
+  "Health",
+  "Work",
+  "Learning",
+  "Family",
+  "Rest",
+  "Quran",
+] as const;
 export const methods = [
   "Karachi",
   "MuslimWorldLeague",
@@ -56,6 +65,12 @@ const settings = z.object({
   confirmed: z.boolean(),
   alarm: z.boolean().default(true),
   theme: z.enum(themes).default("system"),
+  worshipper: z.boolean().default(true),
+  role: z.enum(roles).default("working"),
+  interests: z
+    .array(z.enum(interestIds))
+    .max(6)
+    .default(["Health", "Work", "Learning", "Family", "Rest"]),
   blocks: z.array(block).max(80),
 });
 const entry = block.extend({
@@ -94,6 +109,9 @@ export const initial = (): State => ({
     confirmed: false,
     alarm: true,
     theme: "system",
+    worshipper: true,
+    role: "working",
+    interests: ["Health", "Work", "Learning", "Family", "Rest"],
     method: "Karachi",
     hanafi: false,
     adjust: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },

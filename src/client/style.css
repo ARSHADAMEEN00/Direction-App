@@ -908,6 +908,7 @@ h2,
   }
 }
 .appearance h2,
+.profile-settings h2,
 .notifications h2,
 .outstanding summary,
 .outstanding button,
@@ -917,12 +918,15 @@ h2,
   gap: 10px;
 }
 .notifications button,
+.profile-toggle,
+.profile-action,
 .outstanding button {
   width: 100%;
   border-top: 1px solid var(--line);
   text-align: left;
 }
-.notifications button {
+.notifications button,
+.profile-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -936,7 +940,8 @@ h2,
   background: var(--fill);
   color: var(--quiet);
 }
-.notifications button[aria-pressed="true"] .alarm-state {
+.notifications button[aria-pressed="true"] .alarm-state,
+.profile-toggle[aria-pressed="true"] .alarm-state {
   background: var(--wash);
   color: var(--tint);
 }
@@ -1063,6 +1068,68 @@ nav {
 }
 .live-alert {
   z-index: 30;
+}
+.onboarding-dialog {
+  width: min(94%, 450px);
+  max-height: 92svh;
+  overflow-y: auto;
+}
+.onboarding-sheet {
+  text-align: left;
+}
+.onboarding-sheet .permission-icon,
+.onboarding-sheet h2,
+.onboarding-sheet > p {
+  text-align: center;
+}
+.question-group {
+  margin: 14px 0;
+}
+.question-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--quiet);
+  margin-bottom: 8px;
+}
+.choice-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choice-pill {
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--ink) !important;
+  font-size: 14px;
+  font-weight: 560;
+  padding: 9px 12px;
+  min-height: 40px;
+  border: 1.5px solid transparent;
+}
+.choice-pill[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--tint) !important;
+  border-color: var(--tint);
+}
+.onboarding-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.onboarding-secondary .switch {
+  margin-top: 0;
 }
 .template-choices {
   display: flex;

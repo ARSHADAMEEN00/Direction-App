@@ -1,6 +1,6 @@
-# Direction
+# Daywise
 
-Multi-user React PWA with open email/password registration. One Node 26 process serves the Vite build and Hono API. MongoDB Atlas stores a separate account and versioned personal data document for each user in direction_trial. The separate Flutter client, Google login, public profiles, and publishing are deferred.
+Multi-user React PWA with open email/password registration. One Node 26 process serves the Vite build and Hono API. MongoDB Atlas stores a separate account and versioned personal data document for each user (defaulting to `direction_trial`). The separate Flutter client, Google login, public profiles, and publishing are deferred.
 
 ## Run on a Mac
 
@@ -35,9 +35,9 @@ Proxy the HTTPS origin to 127.0.0.1:3000. Limit request bodies to 5 MB. Avoid ca
 
 ## First use
 
-1. Open the app and choose **New to Direction? Sign up**. Enter your email and password. On subsequent visits use **Sign in** from any browser. Existing accounts retain their records.
+1. Open the app and choose **New to Daywise? Sign up**. Enter your email and password. On subsequent visits use **Sign in** from any browser. Existing accounts retain their records.
 2. Optionally install the app from Safari using Share → Add to Home Screen. Sign in again if prompted.
-3. Confirm the prayer location, timezone, mosque offsets and Friday time in Settings before recording activities. Default coordinates are Kozhikode. New users can start with the Example template or an empty schedule. The first edit on a day saves its timetable. Later changes apply to days without records.
+3. Answer the quick onboarding questions (worshipper preference, daily routine, and interests) to build a personalized schedule, pick the Example template, or create an empty schedule. You can update these anytime in Settings.
 4. Tap a circle to complete. Tap a title for optional details, Quran bookmark or exercise timer. Close the app only after Saved for an online write. Check Today in airplane mode after the initial online load. Sync resumes while the app is open.
 5. Review the last seven days on Friday. Look at the history in Direction after 30 days.
 
@@ -63,7 +63,7 @@ See [30-day trial and package comparison](docs/product-trial.md). The React inte
 
 In Settings → Reminders, enable notifications separately on each device, then use Send test alert. On iPhone, open the Render URL in Safari, use Share → Add to Home Screen and open the installed app before enabling notifications. Allow permission when prompted. Task titles are shown on the lock screen. Signing out removes the current session’s subscription. Re-enable after a new sign-in.
 
-While the page is open, Direction checks the local timetable every five seconds and shows unfinished activities in Today. The server checks subscriptions every 15 seconds while running. Each incomplete block gets a start reminder, with a single follow-up for non-worship activities still open at the scheduled end. A short grace window avoids sending a backlog after sleep. Offline ticks cannot suppress server alerts until synced. No push service guarantees exact delivery. Render Free sleeps after inactivity and can miss notifications. Use an independent alarm for time-critical events.
+While the page is open, Daywise checks the local timetable every five seconds and shows unfinished activities in Today. The server checks subscriptions every 15 seconds while running. Each incomplete block gets a start reminder, with a single follow-up for non-worship activities still open at the scheduled end. A short grace window avoids sending a backlog after sleep. Offline ticks cannot suppress server alerts until synced. No push service guarantees exact delivery. Render Free sleeps after inactivity and can miss notifications. Use an independent alarm for time-critical events.
 
 Push keys are generated once per origin and stored server-side in MongoDB. No push secrets belong in Git. On Render the service uses RENDER_EXTERNAL_URL by default. For a custom domain set APP_ORIGIN to the exact HTTPS origin. Configure MONGODB_URI as a secret. MONGODB_DB defaults to direction_trial.
 

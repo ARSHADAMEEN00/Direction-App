@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, CalendarPlus, LayoutList, MapPin } from "lucide-react";
+import { Bell, MapPin, SlidersHorizontal } from "lucide-react";
 import { local, schema, type State } from "../shared/model";
-import { copySchedule, example } from "../shared/templates";
+import {
+  buildTemplate,
+  copySchedule,
+  example,
+  interestOptions,
+  roleOptions,
+  type Interest,
+  type Role,
+} from "../shared/templates";
 import { post, save } from "./sync";
 import { unlockAlarmAudio } from "./alarm";
 import {
@@ -13,7 +21,7 @@ import {
 const AFTER_LOGIN_KEY = "direction.afterLogin";
 const AFTER_SIGNUP_KEY = "direction.afterSignup";
 
-export type PermissionStep = "notifications" | "location" | "template";
+export type PermissionStep = "notifications" | "onboarding" | "location";
 
 export function markPostLoginPrompts(isSignup = false) {
   try {
@@ -53,7 +61,7 @@ async function needsLocationPrompt(data: State): Promise<boolean> {
   return !data.settings.confirmed;
 }
 
-/** Determine which post-login permission popups and starter choices still need to be shown. */
+/** Determine which post-login permission popups and onboarding questions should open. */
 export async function resolvePostLoginPrompts(
   data: State,
 ): Promise<PermissionStep[]> {
@@ -92,13 +100,18 @@ export async function resolvePostLoginPrompts(
     }
   }
 
-  if (pendingLogin && (await needsLocationPrompt(data))) {
+  if (pendingSignup) {
+    steps.push("onboarding");
+  }
+
+  if (
+    pendingLogin &&
+    (pendingSignup || data.settings.worshipper !== false) &&
+    (await needsLocationPrompt(data))
+  ) {
     steps.push("location");
   }
 
-  if (pendingSignup) {
-    steps.push("template");
-  }
   return steps;
 }
 
@@ -109,7 +122,7 @@ export function PermissionPrompts({
 }: {
   step: PermissionStep;
   data: State;
-  onNext: () => void;
+  onNext: (options?: { skipLocation?: boolean }) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const latestDataRef = useRef(data);
@@ -117,6 +130,13 @@ export function PermissionPrompts({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [publicKey, setPublicKey] = useState("");
+  const [worshipper, setWorshipper] = useState(
+    data.settings.worshipper !== false,
+  );
+  const [role, setRole] = useState<Role>(data.settings.role ?? "working");
+  const [interests, setInterests] = useState<Interest[]>(
+    data.settings.interests ?? ["Health", "Work", "Learning", "Family", "Rest"],
+  );
 
   useEffect(() => {
     if (ref.current && !ref.current.open) ref.current.showModal();
@@ -212,69 +232,150 @@ export function PermissionPrompts({
     );
   }
 
-  function chooseTemplate(mode: "example" | "empty") {
+  function finishOnboarding(mode: "custom" | "example" | "empty") {
     unlockAlarmAudio();
     const latest = latestDataRef.current;
-    const blocks = mode === "example" ? copySchedule(example) : [];
+    const cleanInterests = worshipper
+      ? interests
+      : interests.filter((i) => i !== "Quran");
+    const blocks =
+      mode === "empty"
+        ? []
+        : mode === "example"
+          ? copySchedule(example)
+          : buildTemplate({ worshipper, role, interests: cleanInterests });
     try {
       const next = schema.parse({
         ...latest,
-        settings: { ...latest.settings, blocks },
+        settings: {
+          ...latest.settings,
+          worshipper,
+          role,
+          interests: cleanInterests,
+          blocks,
+        },
       });
       save(next);
     } catch {}
-    onNext();
+    onNext({ skipLocation: !worshipper });
   }
 
-  if (step === "template") {
+  if (step === "onboarding") {
     return (
       <dialog
         ref={ref}
-        className="permission-dialog"
+        className="permission-dialog onboarding-dialog"
         aria-labelledby="permission-popup-title"
         onCancel={(e) => {
           e.preventDefault();
-          onNext();
+          finishOnboarding("custom");
         }}
       >
-        <div className="permission-sheet">
+        <div className="permission-sheet onboarding-sheet">
           <span className="permission-icon" aria-hidden>
-            <LayoutList size={28} />
+            <SlidersHorizontal size={26} />
           </span>
-          <h2 id="permission-popup-title">Choose your schedule</h2>
+          <h2 id="permission-popup-title">Welcome to Daywise</h2>
           <p>
-            Start with the Example routine or create an empty plan with your own
-            events.
+            Answer a few quick questions to personalize your template. You can
+            change these anytime in Settings.
           </p>
-          <div className="template-choices">
+
+          <div className="question-group">
+            <span className="question-label">
+              Are you a worshipper? (Include prayer times)
+            </span>
+            <div className="choice-row">
+              <button
+                type="button"
+                className="choice-pill"
+                aria-pressed={worshipper}
+                onClick={() => setWorshipper(true)}
+              >
+                Yes, include prayers
+              </button>
+              <button
+                type="button"
+                className="choice-pill"
+                aria-pressed={!worshipper}
+                onClick={() => {
+                  setWorshipper(false);
+                  setInterests((prev) => prev.filter((x) => x !== "Quran"));
+                }}
+              >
+                No, skip prayers
+              </button>
+            </div>
+          </div>
+
+          <div className="question-group">
+            <span className="question-label">What fits your day best?</span>
+            <div className="choice-grid">
+              {roleOptions.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  className="choice-pill"
+                  aria-pressed={role === item.value}
+                  onClick={() => setRole(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="question-group">
+            <span className="question-label">
+              What do you want to balance &amp; track?
+            </span>
+            <div className="choice-chips">
+              {interestOptions
+                .filter((item) => worshipper || !item.worshipOnly)
+                .map((item) => {
+                  const selected = interests.includes(item.value);
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      className="choice-pill"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        setInterests((prev) =>
+                          selected
+                            ? prev.filter((x) => x !== item.value)
+                            : [...prev, item.value],
+                        )
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="primary w-full"
+            onClick={() => finishOnboarding("custom")}
+          >
+            Create my template
+          </button>
+          <div className="onboarding-secondary">
             <button
               type="button"
-              className="template-card"
-              onClick={() => chooseTemplate("example")}
+              className="switch"
+              onClick={() => finishOnboarding("example")}
             >
-              <span className="template-badge" aria-hidden>
-                <LayoutList size={20} />
-              </span>
-              <div>
-                <strong>{example.title}</strong>
-                <span>
-                  {example.blocks.length} daily events · Prayer, work, health &
-                  family
-                </span>
-              </div>
+              Use Example
             </button>
             <button
               type="button"
-              className="template-card"
-              onClick={() => chooseTemplate("empty")}
+              className="switch"
+              onClick={() => finishOnboarding("empty")}
             >
-              <span className="template-badge" aria-hidden>
-                <CalendarPlus size={20} />
-              </span>
-              <div>
-                <strong>Create empty</strong>
-                <span>No events · Add your own schedule from scratch</span>
-              </div>
+              Create empty
             </button>
           </div>
         </div>
@@ -332,7 +433,7 @@ export function PermissionPrompts({
           type="button"
           className="switch w-full"
           disabled={busy}
-          onClick={onNext}
+          onClick={() => onNext()}
         >
           Not now
         </button>

@@ -1,4 +1,4 @@
-const key = "direction-v4";
+const key = "daywise-v1";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     (async () => {
@@ -13,9 +13,12 @@ self.addEventListener("install", (event) =>
       );
       await cache.addAll([
         "/icon.svg",
+        "/logo.svg",
         "/horizon.svg",
         "/panorama.svg",
         "/apple.png",
+        "/icon-192.png",
+        "/icon-512.png",
         "/manifest.webmanifest",
         ...assets,
         ...(css.join("").match(/\/assets\/[\w.-]+\.woff2/g) || []),
@@ -32,6 +35,7 @@ self.addEventListener("activate", (e) =>
       caches.delete("direction-v1"),
       caches.delete("direction-v2"),
       caches.delete("direction-v3"),
+      caches.delete("direction-v4"),
     ]),
   ),
 );
@@ -48,9 +52,9 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (event) => {
   const alert = event.data?.json() ?? {};
   event.waitUntil(
-    self.registration.showNotification(alert.title || "Direction", {
+    self.registration.showNotification(alert.title || "Daywise", {
       body: alert.body || "Check your schedule",
-      icon: "/apple.png",
+      icon: "/icon-192.png",
       tag: alert.tag,
     }),
   );

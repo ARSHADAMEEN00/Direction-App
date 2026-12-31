@@ -287,7 +287,7 @@ export function ReminderSettings({
         action === "enable" &&
         (await Notification.requestPermission()) !== "granted"
       ) {
-        say("Allow notifications for Direction in your device settings.");
+        say("Allow notifications for Daywise in your device settings.");
         return;
       }
       if (action === "enable") {
@@ -361,8 +361,8 @@ export function ReminderSettings({
         {testingAlarm ? "Stop 5-second alarm" : "Test 5-second alarm"}
       </button>
       <p>
-        On iPhone, add Direction to your Home Screen in Safari and open it
-        there. Task names may appear on the lock screen.
+        On iPhone, add Daywise to your Home Screen in Safari and open it there.
+        Task names may appear on the lock screen.
       </p>
       {supported ? (
         <>

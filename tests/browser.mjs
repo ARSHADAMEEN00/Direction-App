@@ -48,12 +48,24 @@ try {
   await page.goto(origin);
   const click = (txt) => page.getByText(txt, { exact: true }).first().click();
   await page.getByText("Welcome back").waitFor();
+  assert((await page.title()).includes("Daywise"));
+  for (const asset of [
+    "/manifest.webmanifest",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/logo.svg",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/og-image.png",
+  ]) {
+    assert.equal((await page.request.get(origin + asset)).status(), 200);
+  }
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "/tmp/direction-login.png" });
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.screenshot({ path: "/tmp/direction-wide.png" });
   await page.setViewportSize({ width: 360, height: 800 });
-  await click("New to Direction? Sign up");
+  await click("New to Daywise? Sign up");
   const field = page.locator("[name=password]");
   assert.equal(await field.getAttribute("minlength"), "4");
   assert.equal(await field.getAttribute("maxlength"), "6");
@@ -74,10 +86,10 @@ try {
   await click("Create account");
   await page.getByRole("heading", { name: "Enable notifications" }).waitFor();
   await click("Not now");
+  await page.getByRole("heading", { name: "Welcome to Daywise" }).waitFor();
+  await click("Use Example");
   await page.getByRole("heading", { name: "Use your location" }).waitFor();
   await click("Not now");
-  await page.getByRole("heading", { name: "Choose your schedule" }).waitFor();
-  await click("Example");
   await page.getByText("Today", { exact: true }).first().waitFor();
   await page.screenshot({ path: "/tmp/direction-today.png" });
   assert(await page.evaluate(() => document.body.scrollWidth <= 360));
@@ -127,6 +139,20 @@ try {
   await walk.waitFor();
   assert.equal(await walk.getAttribute("aria-pressed"), "true");
   await click("Settings");
+  await page.getByRole("heading", { name: "Profile & template" }).waitFor();
+  const prayerToggle = page.getByRole("button", {
+    name: /Include prayer times/i,
+  });
+  assert.equal(await prayerToggle.getAttribute("aria-pressed"), "true");
+  await prayerToggle.click();
+  assert.equal(await prayerToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(
+    await page.getByRole("heading", { name: "Prayer times" }).count(),
+    0,
+  );
+  await prayerToggle.click();
+  assert.equal(await prayerToggle.getAttribute("aria-pressed"), "true");
+  await page.getByRole("heading", { name: "Prayer times" }).waitFor();
   await page.getByRole("heading", { name: "Appearance" }).waitFor();
   await page.emulateMedia({ colorScheme: "dark" });
   await click("Light");
@@ -236,7 +262,7 @@ try {
   await second.getByText("Sign out", { exact: true }).click();
   await second.getByText("Welcome back").waitFor();
   assert.equal((await state(page)).user_id, first.user_id);
-  await second.getByText("New to Direction? Sign up").click();
+  await second.getByText("New to Daywise? Sign up").click();
   await second.locator("[name=email]").fill("TEST@example.invalid");
   await second.locator("[name=password]").fill("1234");
   await second.getByText("Create account", { exact: true }).click();
@@ -245,12 +271,25 @@ try {
     .waitFor();
   await second.locator("[name=email]").fill("other@example.invalid");
   await second.getByText("Create account", { exact: true }).click();
-  await second.getByRole("heading", { name: "Choose your schedule" }).waitFor();
+  await second.getByRole("heading", { name: "Welcome to Daywise" }).waitFor();
+  await second.screenshot({ path: "/tmp/direction-onboarding.png" });
+  await second.getByText("No, skip prayers", { exact: true }).click();
+  await second.getByText("Student", { exact: true }).click();
   await second.getByText("Create empty", { exact: true }).click();
+  assert.equal(
+    await second.getByRole("heading", { name: "Use your location" }).count(),
+    0,
+  );
+  assert.equal(
+    await second.getByText("Set prayer location", { exact: false }).count(),
+    0,
+  );
   await second.getByText("No events scheduled", { exact: true }).waitFor();
   await second.getByText("Saved", { exact: true }).waitFor();
   const other = await state(second);
   assert.notEqual(first.user_id, other.user_id);
+  assert.equal(other.data.settings.worshipper, false);
+  assert.equal(other.data.settings.role, "student");
   assert.deepEqual(other.data.settings.blocks, []);
   assert.deepEqual(other.data.days, {});
   assert.equal(other.data.history.length, 0);
@@ -318,6 +357,19 @@ try {
     0,
   );
   await second.getByText("Saved", { exact: true }).waitFor();
+  await second.getByText("Settings", { exact: true }).click();
+  second.once("dialog", (dialog) => dialog.accept());
+  await second
+    .getByText("Create template from profile", { exact: true })
+    .click();
+  await second.getByText("Template updated from profile").waitFor();
+  await second.getByText("Saved", { exact: true }).waitFor();
+  const generated = (await state(second)).data.settings.blocks;
+  assert(generated.length >= 3);
+  assert.equal(
+    generated.some((b) => b.area === "Worship"),
+    false,
+  );
   assert.deepEqual((await state(page)).data, first.data);
   await page.clock.setFixedTime(new Date(Date.now() + 86400000));
   await page.reload();
