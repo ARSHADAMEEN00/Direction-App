@@ -1,0 +1,10 @@
+<svg viewBox="0 0 440 220" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+<defs><linearGradient id="air" x2="0" y2="1"><stop stop-color="#b7d9de"/><stop offset=".56" stop-color="#ffdfb6"/><stop offset="1" stop-color="#ff996a"/></linearGradient><radialGradient id="glow"><stop stop-color="#fff0a9"/><stop offset="1" stop-color="#fff2ba" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#air)" d="M0 0h440v220H0z"/>
+<circle cx="354" cy="111" r="95" fill="url(#glow)"/><circle cx="354" cy="111" r="33" fill="#fff9d7"/>
+<path d="M0 161L53 152 99 164 195 121 213 126 243 112 309 144 381 130 440 122V220H0" fill="#e6aa82"/>
+<path d="M0 147Q38 137 74 155T211 151L270 136 299 141 333 128 394 152 440 129V220H0" fill="#bc8671"/>
+<path d="M0 161L53 151 110 173 158 164 194 169 266 146 332 164 400 130 440 137V220H0" fill="#798b88"/>
+<path d="M0 174Q70 198 129 180T252 176L327 163 381 171 440 144V220H0" fill="#466b6b"/>
+<path d="M0 186L62 197 117 188Q196 174 275 195T440 163V220H0" fill="#1e4549"/>
+<g fill="none" stroke="#294851" stroke-width="1.6" stroke-linecap="round"><path d="M307 55q6-2 10 4 3-7 10-7M345 39q5 0 7 4 2-5 7-6M286 73q4-1 7 3 2-5 6-5"/></g></svg>
