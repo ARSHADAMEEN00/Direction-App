@@ -975,3 +975,13 @@ h2,
   display: grid;
   place-items: center;
 }
+/* Keep segmented controls below the floating tab bar. */
+.mode {
+  isolation: isolate;
+}
+nav {
+  z-index: 20;
+}
+.live-alert {
+  z-index: 30;
+}

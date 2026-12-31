@@ -121,6 +121,20 @@ try {
   await walk.waitFor();
   assert.equal(await walk.getAttribute("aria-pressed"), "true");
   await click("Settings");
+  await page.getByRole("heading", { name: "Reminders" }).waitFor();
+  const config = await (
+    await page.request.get(origin + "/api/v1/reminders")
+  ).json();
+  assert.equal(config.enabled, false);
+  assert(config.publicKey.length > 80 && !config.privateKey);
+  const invalid = await page.request.post(origin + "/api/v1/reminders", {
+    headers: { Origin: origin },
+    data: {
+      action: "enable",
+      subscription: { endpoint: "https://invalid.example/test", keys: {} },
+    },
+  });
+  assert.equal(invalid.status(), 400);
   await page.screenshot({ path: "/tmp/direction-settings.png" });
   const [download] = await Promise.all([
     page.waitForEvent("download"),
